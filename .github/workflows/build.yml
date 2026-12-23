@@ -147,11 +147,21 @@ jobs:
           echo "TAG=$tag" >> "$GITHUB_ENV"
       - name: Verify Windows assets and publish the GitHub release
         shell: bash
+        env:
+          INCLUDE_STORE: ${{ vars.STORE_PACKAGING_ENABLED != 'false' }}
         run: |
           set -euo pipefail
           gh run download "$SOURCE_RUN" -n AutoDNS-release -D dist
           cd dist
           files=(AutoDNS.exe AutoDNS-win-x64.zip AutoDNS-Setup-win-x64.exe)
+          if [[ "$INCLUDE_STORE" == true ]]; then
+            version=${TAG#v}
+            gh run download "$SOURCE_RUN" -n "AutoDNS-Store-submission-$version" -D store
+            msix="AutoDNS-$version.0-x64.msix"
+            mv "store/$msix" .
+            cat store/MSIX-SHA256.txt >> SHA256SUMS.txt
+            files+=("$msix")
+          fi
           for file in "${files[@]}"; do
             test -s "$file"
             hash=$(sha256sum "$file" | cut -d' ' -f1)

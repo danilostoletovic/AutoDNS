@@ -74,7 +74,7 @@ $exe = 'artifacts/release/AutoDNS.exe'
 
 If the SDK is outside its standard installation directory, pass -MakeAppxPath with the full path to the x64 MakeAppx.exe. The Inno script installs the hash-pinned compiler per user. Alternatively supply your own ISCC.exe. Check Inno licensing before commercial distribution. Use the EXE for changes. For WinExe diagnostic output pipe through Out-String or use the DLL as above. Exit 0 means success, 1 indicates cancellation or failure, 2 indicates invalid input.
 
-The [AutoBright](https://github.com/danilostoletovic/AutoBright) release tooling was adapted for AutoDNS. GitHub Actions builds pushes and PRs. Stable vMAJOR.MINOR.PATCH tags produce downloadable artifacts with SHA-256 sums. GitHub Actions publishes the EXE, ZIP, installer and checksums after a successful stable tag build. The unsigned MSIX stays in Actions. To resume an unpublished release, run Build and release on main with the successful tag run ID. No workflow creates tags.
+The [AutoBright](https://github.com/danilostoletovic/AutoBright) release tooling was adapted for AutoDNS. GitHub Actions builds pushes and PRs. Stable vMAJOR.MINOR.PATCH tags produce downloadable artifacts with SHA-256 sums. GitHub Actions publishes the EXE, ZIP, installer and checksums after a successful stable tag build. When Store packaging is enabled, the release also includes the unsigned MSIX as a separate download for Partner Center submission. To resume an unpublished release, run Build and release on main with the successful tag run ID. No workflow creates tags.
 
 ## Manual acceptance checklist
 
