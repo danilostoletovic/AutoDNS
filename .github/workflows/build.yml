@@ -1,0 +1,108 @@
+name: Build and release
+on:
+  push:
+    branches: ['**']
+    tags: ['v*']
+  pull_request:
+permissions:
+  contents: read
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+  DOTNET_NOLOGO: '1'
+concurrency:
+  group: AutoDNS-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: windows-2025
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6
+        with:
+          dotnet-version: '10.0.x'
+      - name: Validate version
+        id: version
+        shell: pwsh
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          . ./scripts/ReleaseTools.ps1
+          if ($env:GITHUB_REF_TYPE -eq 'tag') {
+            $version = Get-ReleaseVersion $env:RELEASE_TAG
+          } else {
+            [xml]$project = Get-Content AutoDNS.csproj -Raw
+            $version = Get-ReleaseVersion ('v' + $project.Project.PropertyGroup.Version)
+          }
+          "version=$($version.Version)" >> $env:GITHUB_OUTPUT
+      - run: dotnet restore AutoDNS.csproj
+      - run: dotnet build AutoDNS.csproj -c Release --no-restore -warnaserror
+      - name: Automated tests
+        shell: pwsh
+        run: |
+          dotnet bin/Release/net10.0-windows/AutoDNS.dll --self-test
+          if ($LASTEXITCODE -ne 0) { throw 'Application tests failed' }
+          ./scripts/Test-ReleaseTools.ps1
+      - name: Publish and validate EXE and ZIP
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: ./scripts/Build-Portable.ps1 -Tag $env:RELEASE_TAG
+      - name: Build Inno Setup installer
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          ./scripts/Install-InnoCompiler.ps1
+          ./scripts/Build-Installer.ps1 -Tag $env:RELEASE_TAG -Executable artifacts/release/AutoDNS.exe -CompilerPath artifacts/inno-tools/compiler/ISCC.exe
+          Copy-Item artifacts/installer/AutoDNS-Setup-win-x64.exe artifacts/release/AutoDNS-Setup-win-x64.exe
+          ./scripts/Write-Hashes.ps1 -Files (Get-ChildItem artifacts/release -File).FullName -Output artifacts/release/SHA256SUMS.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: startsWith(github.ref, 'refs/tags/v')
+        with:
+          name: AutoDNS-release
+          overwrite: true
+          path: |
+            artifacts/release/SHA256SUMS.txt
+            artifacts/release/AutoDNS.exe
+            artifacts/release/AutoDNS-win-x64.zip
+            artifacts/release/AutoDNS-Setup-win-x64.exe
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0
+  store:
+    if: startsWith(github.ref, 'refs/tags/v') && vars.STORE_PACKAGING_ENABLED != 'false'
+    needs: build
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: AutoDNS-release
+          path: artifacts/input
+      - name: Package and validate Store submission candidate
+        shell: pwsh
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+          STORE_IDENTITY_NAME: ${{ vars.STORE_IDENTITY_NAME }}
+          STORE_PUBLISHER: ${{ vars.STORE_PUBLISHER }}
+          STORE_PUBLISHER_DISPLAY_NAME: ${{ vars.STORE_PUBLISHER_DISPLAY_NAME }}
+        run: |
+          ./scripts/Build-Store.ps1 -Tag $env:RELEASE_TAG -Executable artifacts/input/AutoDNS.exe
+          ./scripts/Write-Hashes.ps1 -Files (Get-ChildItem artifacts/store/*.msix).FullName -Output artifacts/store/MSIX-SHA256.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: AutoDNS-Store-submission-${{ needs.build.outputs.version }}
+          overwrite: true
+          path: |
+            artifacts/store/*.msix
+            artifacts/store/MSIX-SHA256.txt
+          if-no-files-found: error
+          retention-days: 14
