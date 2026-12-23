@@ -4,6 +4,12 @@ on:
     branches: ['**']
     tags: ['v*']
   pull_request:
+  workflow_dispatch:
+    inputs:
+      tag_run:
+        description: Successful stable tag build run ID to resume publication
+        required: true
+        type: string
 permissions:
   contents: read
 env:
@@ -14,6 +20,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   build:
+    if: github.event_name != 'workflow_dispatch'
     runs-on: windows-2025
     outputs:
       version: ${{ steps.version.outputs.version }}
@@ -106,3 +113,57 @@ jobs:
             artifacts/store/MSIX-SHA256.txt
           if-no-files-found: error
           retention-days: 14
+
+  release:
+    needs: [build, store]
+    if: >-
+      always() && !cancelled() &&
+      ((github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') &&
+        needs.build.result == 'success' && (needs.store.result == 'success' || needs.store.result == 'skipped')) ||
+       (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'))
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      SOURCE_RUN: ${{ inputs.tag_run || github.run_id }}
+    steps:
+      - name: Validate tag and build provenance
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$SOURCE_RUN" =~ ^[0-9]+$ ]]
+          run=$(gh api "repos/$GH_REPO/actions/runs/$SOURCE_RUN")
+          jq -e --arg repo "$GH_REPO" '.event == "push" and .head_repository.full_name == $repo and .path == ".github/workflows/build.yml"' <<< "$run"
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            jq -e '.conclusion == "success"' <<< "$run"
+          fi
+          tag=$(jq -r '.head_branch' <<< "$run")
+          [[ "$tag" =~ ^v[1-9][0-9]*\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
+          sha=$(gh api "repos/$GH_REPO/commits/refs/tags/$tag" --jq .sha)
+          [[ "$sha" == "$(jq -r '.head_sha' <<< "$run")" ]]
+          echo "TAG=$tag" >> "$GITHUB_ENV"
+      - name: Verify Windows assets and publish the GitHub release
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh run download "$SOURCE_RUN" -n AutoDNS-release -D dist
+          cd dist
+          files=(AutoDNS.exe AutoDNS-win-x64.zip AutoDNS-Setup-win-x64.exe)
+          for file in "${files[@]}"; do
+            test -s "$file"
+            hash=$(sha256sum "$file" | cut -d' ' -f1)
+            tr -d '\r' < SHA256SUMS.txt | grep -Fxi "$hash  $file"
+          done
+          draft=$(gh api "repos/$GH_REPO/releases?per_page=100" --jq ".[] | select(.tag_name == \"$TAG\") | .draft")
+          if [[ "$draft" == false ]]; then
+            echo "Release already published"
+            exit 0
+          fi
+          if [[ -z "$draft" ]]; then
+            gh release create "$TAG" --verify-tag --draft --title "AutoDNS ${TAG#v}" --generate-notes
+          fi
+          gh release upload "$TAG" "${files[@]}" SHA256SUMS.txt --clobber
+          gh release edit "$TAG" --draft=false
