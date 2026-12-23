@@ -43,12 +43,13 @@ static class Program
     static extern bool GetExitCodeProcess(Microsoft.Win32.SafeHandles.SafeProcessHandle process,out int code);
 
     // Read ERROR_CANCELLED directly so declining UAC never throws in the debugger.
-    static int Launch(string exe,string arguments)
+    static int Launch(string exe,string arguments,nint owner)
     {
         var request=new ShellRequest
         {
             Size=Marshal.SizeOf<ShellRequest>(),Mask=0x40|0x100|0x400, // process handle, synchronous launch, no shell error dialog
-            Verb="runas",File=exe,Parameters=arguments,Directory=Environment.SystemDirectory,Show=1
+            Owner=owner,Verb="runas",File=exe,Parameters=arguments,Directory=Environment.SystemDirectory,
+            Show=4 // SW_SHOWNOACTIVATE
         };
         if(!ShellExecuteEx(ref request))
         {
@@ -88,15 +89,15 @@ static class Program
         finally { mutex.ReleaseMutex(); }
     }
 
-    static int LaunchOnSta(string exe,string arguments)
+    static int LaunchOnSta(string exe,string arguments,nint owner)
     {
         if(Path.GetFileNameWithoutExtension(exe).Equals("dotnet",StringComparison.OrdinalIgnoreCase))
             throw new InvalidOperationException("Launch AutoDNS.exe to change settings.");
-        if(Thread.CurrentThread.GetApartmentState()==ApartmentState.STA) return Launch(exe,arguments);
+        if(Thread.CurrentThread.GetApartmentState()==ApartmentState.STA) return Launch(exe,arguments,owner);
         var completion=new TaskCompletionSource<int>();
         var thread=new Thread(()=>
         {
-            try { completion.SetResult(Launch(exe,arguments)); }
+            try { completion.SetResult(Launch(exe,arguments,owner)); }
             catch(Exception error) { completion.SetException(error); }
         });
         thread.SetApartmentState(ApartmentState.STA);
@@ -104,7 +105,8 @@ static class Program
         return completion.Task.GetAwaiter().GetResult();
     }
 
-    public static string? Change(Provider? provider)=>Change(provider,LaunchOnSta);
+    public static string? Change(Provider? provider,nint owner=0)=>
+        Change(provider,(exe,args)=>LaunchOnSta(exe,args,owner));
 
     internal static string? Change(Provider? provider,Func<string,string,int> launch)
     {

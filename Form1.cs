@@ -56,9 +56,9 @@ sealed class Form1:Form
         provider.SelectedIndexChanged+=(_,_)=>Arrange();
         ips.TextChanged+=(_,_)=>UpdateActions();
         url.TextChanged+=(_,_)=>UpdateActions();
-        toggle.Click+=async (_,_)=>await Run(current.Enabled?()=>Program.Change(null):null);
+        toggle.Click+=async (_,_)=>await Run(current.Enabled?owner=>Program.Change(null,owner):null);
         apply.Click+=async (_,_)=>await Run(null);
-        test.Click+=async (_,_)=>await Run(()=>Connectivity.Test()?"Windows DNS lookup passed.":"Lookup failed. Check your connection or sign in to the network.");
+        test.Click+=async (_,_)=>await Run(_=>Connectivity.Test()?"Windows DNS lookup passed.":"Lookup failed. Check your connection or sign in to the network.");
         FormClosing+=(_,e)=>e.Cancel=working;
         RefreshState(null);
         var selected=current.Selected??Provider.All[0];
@@ -86,15 +86,18 @@ sealed class Form1:Form
 
     void UpdateActions()
     {
-        apply.Enabled=stateKnown && HasInput;
-        toggle.Enabled=current.Enabled || stateKnown && HasInput;
+        provider.Enabled=ips.Enabled=url.Enabled=test.Enabled=!working;
+        apply.Enabled=!working && stateKnown && HasInput;
+        toggle.Enabled=!working && (current.Enabled || stateKnown && HasInput);
     }
 
-    async Task Run(Func<string?>? action)
+    async Task Run(Func<nint,string?>? action)
     {
         if(working || action==null && (!stateKnown || !HasInput)) return;
+        var owner=Handle;
+        var focused=ActiveControl;
         working=true;
-        Enabled=false;
+        UpdateActions();
         message.Text="Checking settings…";
         string? result;
         try
@@ -104,13 +107,14 @@ sealed class Form1:Form
             {
                 var p=Provider.All[provider.SelectedIndex];
                 if(p.Name=="Custom") p=new("Custom",ips.Text.Trim(),url.Text.Trim());
-                result=await Task.Run(()=>Program.Change(p.Validate()));
+                result=await Task.Run(()=>Program.Change(p.Validate(),owner));
             }
-            else result=await Task.Run(action);
+            else result=await Task.Run(()=>action(owner));
         }
         catch(Exception ex){result=ex.Message;}
-        finally { working=false; Enabled=true; }
+        finally { working=false; }
         RefreshState(result??"Cancelled. DNS settings unchanged.");
+        if(focused?.CanSelect==true) ActiveControl=focused;
     }
 
     public static string Status()
