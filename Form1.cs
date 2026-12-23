@@ -158,13 +158,18 @@ sealed class Form1:Form
                 (changed?"Settings changed or adapter missing. Check --status.":
                 current.Enabled?uncovered?"New connection. Apply to include it.":"Strict DNS over HTTPS · "+current.Selected?.Name:
                 string.Join("\n",active[0].Links.Select(l=>(l.V6?"IPv6  ":"IPv4  ")+live[l].Summary)));
-            message.Text=result??(current.Pending?current.Result:"If encrypted DNS is blocked, turn OFF to restore your previous settings.");
+            bool showNotice=!current.Pending && (string.IsNullOrEmpty(result) || current.Enabled && result==current.Result);
+            message.ForeColor=showNotice && !SystemInformation.HighContrast
+                ? (dark?Color.Silver:Color.DimGray) : ForeColor;
+            message.Text=showNotice?"Turning AutoDNS off restores your previous DNS settings.":
+                string.IsNullOrEmpty(result)?current.Result:result;
         }
         catch(Exception ex)
         {
             state.Text="UNKNOWN";
             toggle.Text="Check DNS";
             stateKnown=false; if(current.Enabled) toggle.Text="Retry restore"; apply.Visible=false;
+            message.ForeColor=ForeColor;
             message.Text=ex.Message;
         }
         UpdateActions();

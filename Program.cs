@@ -21,6 +21,7 @@ static class Program
     }
 
     const int Cancelled=1223;
+    const int ApplyErrorShown=3;
 
     [StructLayout(LayoutKind.Sequential,CharSet=CharSet.Unicode)]
     struct ShellRequest
@@ -80,9 +81,6 @@ static class Program
             {
                 if(!eligible.Any(a=>a.Online)) throw new InvalidOperationException("Connect Wi-Fi or Ethernet first.");
                 var links=eligible.Where(a=>a.Online || old.Entries.Any(e=>e.Link.Id==a.Id)).SelectMany(a=>a.Links).ToArray();
-                if(MessageBox.Show($"Set strict DNS on these adapters: {string.Join(", ",eligible.Where(a=>links.Any(l=>l.Id==a.Id)).Select(a=>a.Name))}?\n\n{provider.Endpoint}\n{provider.Addresses}\n\nExisting DNS settings will be replaced for all users. DNS may stop if HTTPS is blocked. Turn OFF to restore.",
-                    "AutoDNS • Confirm provider",MessageBoxButtons.OKCancel,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.OK)
-                    return Cancelled;
                 tx.Enable(old,provider,links);
             }
             return 0;
@@ -124,6 +122,7 @@ static class Program
                 if(exitCode==0) return state.Result+" Local copy failed. Machine record retained.";
             }
         }
+        if(provider!=null && exitCode==ApplyErrorShown) return string.Empty;
         if(exitCode!=0) throw new InvalidOperationException("Change failed. Review current settings.");
         if(provider==null?state.Enabled:state.Pending || !state.Enabled || state.Selected!=provider)
             throw new InvalidOperationException("Cannot confirm machine state. Check Windows DNS.");
@@ -170,7 +169,10 @@ static class Program
         {
             Console.Error.WriteLine(ex.Message);
             if(args is ["--restore"] or ["--apply",_] && Admin && ex is not OperationCanceledException)
+            {
                 MessageBox.Show(ex.Message,"AutoDNS",MessageBoxButtons.OK,MessageBoxIcon.Error);
+                if(args is ["--apply",_]) return ApplyErrorShown;
+            }
             return ex is ArgumentException or FormatException?2:1;
         }
     }

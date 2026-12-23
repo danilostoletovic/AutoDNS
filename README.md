@@ -10,7 +10,7 @@ A Windows 11 x64 private DNS utility by [Danilo Stoletovic](https://danilostolet
 
 Run AutoDNS-Setup-win-x64.exe for a per-user Start menu installation, or extract AutoDNS-win-x64.zip and open AutoDNS.exe. The self-contained build includes .NET. Keep the executable in a trusted directory. Local builds are unsigned.
 
-1. Connect the physical Wi-Fi and Ethernet adapters to manage. Open AutoDNS normally. Choose a provider and press **Turn ON**. Approve Windows elevation and review the adapter names and endpoint in the confirmation dialog.
+1. Connect the physical Wi-Fi and Ethernet adapters to manage. Open AutoDNS normally. Choose a provider and press **Turn ON**. Approve Windows elevation to apply the settings immediately.
 2. Use **Test connection** to request a Windows DNS lookup. Change provider with **Apply changes**. Reopen and apply once to include a newly connected adapter. Close the window to exit completely.
 3. **Turn OFF** restores the original state. An originally automatic interface resumes network DNS. Manual settings return to their previous addresses and supported DoH properties. OFF means AutoDNS has no managed entries. It does not force DHCP over someone else's configuration.
 
@@ -78,7 +78,7 @@ The [AutoBright](https://github.com/danilostoletovic/AutoBright) release tooling
 
 ## Manual acceptance checklist
 
-- [ ] Record automatic, static and existing encrypted settings separately for IPv4 and IPv6. Cancel UAC and confirmation and verify no change.
+- [ ] Record automatic, static and existing encrypted settings separately for IPv4 and IPv6. Cancel UAC and verify no change. Approve UAC and verify the provider applies without another prompt.
 - [ ] Enable each preset and custom on a disposable network. Inspect Windows DNS settings and use a packet capture with a fresh lookup to verify HTTPS and no plaintext fallback. Block the endpoint and check rollback.
 - [ ] Switch providers twice. Verify OFF restores the exact original addresses, template mode and fallback. Repeat after a simulated interruption, external edit and missing adapter.
 - [ ] Test Wi-Fi, Ethernet, simultaneous connections, newly attached USB Ethernet, disabled address families, reconnect, reboot, sleep and resume. Check no AutoDNS processes or tasks remain after closing.
