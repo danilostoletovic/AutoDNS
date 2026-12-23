@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors><PlatformTarget>x64</PlatformTarget><AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <Version>1.0.1</Version>
+    <ApplicationIcon>Assets\AutoDNS.ico</ApplicationIcon>
+    <Company>Danilo Stoletovic</Company>
+    <Copyright>Copyright (c) 2026 Danilo Stoletovic</Copyright>
+    <PackageProjectUrl>https://danilostoletovic.com</PackageProjectUrl>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <RepositoryUrl>https://github.com/danilostoletovic/AutoDNS</RepositoryUrl>
+    <Authors>Danilo Stoletovic</Authors>
+    <Description>Private DNS for Windows</Description>
+    <DefaultItemExcludes>$(DefaultItemExcludes);artifacts\**;.reference\**</DefaultItemExcludes>
+  </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Assets\AutoDNS.ico" />
+  </ItemGroup>
+</Project>

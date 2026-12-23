@@ -1,0 +1,1 @@
+Run ./scripts/Draw-Logo.ps1 in PowerShell on Windows to redraw the globe and check mark. Build-Icon.ps1 converts the 512 px PNG into seven ICO frames from 16 through 256 px. Build-Store.ps1 produces the Store logos.
